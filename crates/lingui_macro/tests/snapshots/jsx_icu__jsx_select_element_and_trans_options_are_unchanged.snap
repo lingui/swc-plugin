@@ -1,0 +1,26 @@
+---
+source: crates/lingui_macro/tests/jsx_icu.rs
+---
+import { Select, Trans } from '@lingui/react/macro';
+<Select
+  value={change}
+  _joined={<b>{name} joined</b>}
+  _left={<Trans><b>{name}</b> left</Trans>}
+  other="Unknown"
+/>
+
+↓ ↓ ↓ ↓ ↓ ↓
+
+import { Trans as Trans_ } from "@lingui/react";
+<Trans_ {.../*i18n*/ {
+    id: "RWlsx2",
+    values: {
+        change: change,
+        name: name
+    },
+    components: {
+        0: <b/>,
+        1: <b/>
+    },
+    message: "{change, select, joined {<0>{name} joined</0>} left {<1>{name}</1> left} other {Unknown}}"
+}}/>;

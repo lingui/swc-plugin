@@ -1,0 +1,18 @@
+---
+source: crates/lingui_macro/tests/jsx_icu.rs
+info: {}
+---
+import { Plural } from '@lingui/react/macro';
+<Plural
+  value={count}
+  one=<><strong>#</strong> book</>
+  other="# books"
+/>
+
+↓ ↓ ↓ ↓ ↓ ↓
+
+error: Fragments are not supported as `Plural` options. Wrap the content of `one` in `<Trans>` instead.
+ --> input.tsx:4:7
+  |
+4 |   one=<><strong>#</strong> book</>
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

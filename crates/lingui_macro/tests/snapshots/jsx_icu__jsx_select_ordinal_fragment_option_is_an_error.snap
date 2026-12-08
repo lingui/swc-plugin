@@ -1,0 +1,18 @@
+---
+source: crates/lingui_macro/tests/jsx_icu.rs
+info: {}
+---
+import { SelectOrdinal } from '@lingui/react/macro';
+<SelectOrdinal
+  value={count}
+  one={<><b>#</b>st</>}
+  other="#th"
+/>
+
+↓ ↓ ↓ ↓ ↓ ↓
+
+error: Fragments are not supported as `SelectOrdinal` options. Wrap the content of `one` in `<Trans>` instead.
+ --> input.tsx:4:7
+  |
+4 |   one={<><b>#</b>st</>}
+  |       ^^^^^^^^^^^^^^^^^

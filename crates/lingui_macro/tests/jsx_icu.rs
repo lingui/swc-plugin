@@ -293,3 +293,81 @@ import { Plural } from '@lingui/react/macro';
 />
      "#
 );
+
+to_panic!(
+    jsx_plural_fragment_option_is_an_error,
+    LinguiOptions::default(),
+    r##"
+import { Plural } from '@lingui/react/macro';
+<Plural
+  value={count}
+  one={<><strong>#</strong> book</>}
+  other="# books"
+/>
+     "##
+);
+
+to_panic!(
+    jsx_plural_fragment_option_without_braces_is_an_error,
+    LinguiOptions::default(),
+    r##"
+import { Plural } from '@lingui/react/macro';
+<Plural
+  value={count}
+  one=<><strong>#</strong> book</>
+  other="# books"
+/>
+     "##
+);
+
+to_panic!(
+    jsx_select_fragment_option_is_an_error,
+    LinguiOptions::default(),
+    r##"
+import { Select } from '@lingui/react/macro';
+<Select
+  value={change}
+  _joined={<><b>{name}</b> joined</>}
+  other="Unknown"
+/>
+     "##
+);
+
+to_panic!(
+    jsx_select_fragment_option_without_braces_is_an_error,
+    LinguiOptions::default(),
+    r##"
+import { Select } from '@lingui/react/macro';
+<Select
+  value={change}
+  _joined=<><b>{name}</b> joined</>
+  other="Unknown"
+/>
+     "##
+);
+
+to_panic!(
+    jsx_select_ordinal_fragment_option_is_an_error,
+    LinguiOptions::default(),
+    r##"
+import { SelectOrdinal } from '@lingui/react/macro';
+<SelectOrdinal
+  value={count}
+  one={<><b>#</b>st</>}
+  other="#th"
+/>
+     "##
+);
+
+to!(
+    jsx_select_element_and_trans_options_are_unchanged,
+    r##"
+import { Select, Trans } from '@lingui/react/macro';
+<Select
+  value={change}
+  _joined={<b>{name} joined</b>}
+  _left={<Trans><b>{name}</b> left</Trans>}
+  other="Unknown"
+/>
+     "##
+);
