@@ -563,7 +563,10 @@ import { Select } from "@lingui/react/macro";
         .expect_err("expected the macro error to fail extraction")
         .to_string();
 
-    assert!(error.starts_with("test.jsx:4:"), "unexpected error: {error}");
+    assert!(
+        error.starts_with("test.jsx:4:"),
+        "unexpected error: {error}"
+    );
     assert!(
         error.contains("Fragments are not supported as `Select` options"),
         "unexpected error: {error}"
