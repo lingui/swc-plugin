@@ -527,6 +527,52 @@ const afterNamespace = t`after namespace`;
     );
 }
 
+#[test]
+fn test_macro_warning_is_reported_as_warning() {
+    let code = r##"
+import { Plural } from "@lingui/react/macro";
+
+<Plural {...props} value={count} one="# book" other="# books" />;
+    "##;
+
+    let (messages, warnings) = extract_and_sort(code, "test.jsx");
+
+    assert_eq!(messages.len(), 1);
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.starts_with("test.jsx:4:1") && w.contains("Unsupported Syntax")),
+        "unexpected warnings: {warnings:?}"
+    );
+}
+
+#[test]
+fn test_macro_error_fails_extraction() {
+    let code = r#"
+import { Select } from "@lingui/react/macro";
+
+<Select value={change} _joined={<><b>{name}</b> joined</>} other="Unknown" />;
+    "#;
+
+    let options = ExtractorOptions {
+        parser: None,
+        macro_options: None,
+    };
+
+    let error = extract_messages(code, "test.jsx", &options)
+        .expect_err("expected the macro error to fail extraction")
+        .to_string();
+
+    assert!(
+        error.starts_with("test.jsx:4:"),
+        "unexpected error: {error}"
+    );
+    assert!(
+        error.contains("Fragments are not supported as `Select` options"),
+        "unexpected error: {error}"
+    );
+}
+
 // ============================================================================
 // Snapshot Testing Framework
 // ============================================================================
