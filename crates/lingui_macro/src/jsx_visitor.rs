@@ -3,6 +3,7 @@ use crate::macro_utils::{
     tokenize_expr_to_arg, tokenize_tpl, try_tokenize_call_expr_as_choice_cmp, MacroCtx,
 };
 use crate::tokens::{CaseOrOffset, ChoiceCase, MsgArg, MsgToken, TagOpening};
+use swc_core::common::Span;
 use swc_core::ecma::ast::*;
 use swc_core::ecma::atoms::Atom;
 use swc_core::plugin::errors::HANDLER;
@@ -134,9 +135,23 @@ fn is_allowed_plural_option(key: &str) -> Option<Atom> {
     }
 }
 
+fn report_fragment_option(span: Span, component_name: &str, option_name: &str) {
+    HANDLER.with(|h| {
+        h.struct_span_err(
+            span,
+            &format!(
+                "Fragments are not supported as `{component_name}` options. Wrap the content of `{option_name}` in `<Trans>` instead."
+            ),
+        )
+        .emit()
+    });
+}
+
 impl TransJSXVisitor<'_, '_> {
     // <Plural /> <Select /> <SelectOrdinal />
-    fn visit_icu_macro(&mut self, el: &JSXOpeningElement, icu_format: &str) {
+    fn visit_icu_macro(&mut self, el: &JSXOpeningElement, component_name: &str) {
+        let icu_format = component_name.to_lowercase();
+        let icu_format = icu_format.as_str();
         let mut cases: Vec<CaseOrOffset> = Vec::new();
         let mut value_arg: Option<MsgArg> = None;
 
@@ -169,9 +184,19 @@ impl TransJSXVisitor<'_, '_> {
                                     tokens.push(MsgToken::String(string));
                                 }
 
+                                // some=<>...</>
+                                JSXAttrValue::JSXFragment(fragment) => {
+                                    report_fragment_option(
+                                        fragment.span,
+                                        component_name,
+                                        &ident.sym,
+                                    );
+                                    continue;
+                                }
+
                                 JSXAttrValue::JSXExprContainer(JSXExprContainer {
                                     expr: JSXExpr::Expr(exp),
-                                    ..
+                                    span,
                                 }) => {
                                     match exp.as_ref() {
                                         // some={"# books"}
@@ -188,6 +213,15 @@ impl TransJSXVisitor<'_, '_> {
                                             visitor.visit_jsx_element(el);
 
                                             tokens.extend(visitor.tokens);
+                                        }
+                                        // some={<>...</>}
+                                        Expr::JSXFragment(_) => {
+                                            report_fragment_option(
+                                                *span,
+                                                component_name,
+                                                &ident.sym,
+                                            );
+                                            continue;
                                         }
 
                                         _ => {
@@ -241,13 +275,13 @@ impl TransJSXVisitor<'_, '_> {
             }
 
             if self.ctx.transform.is_lingui_jsx_choice_cmp(ident) {
-                let icu_method = self
+                let component_name = self
                     .ctx
                     .transform
                     .get_ident_export_name(ident)
                     .unwrap()
-                    .to_lowercase();
-                self.visit_icu_macro(el, &icu_method);
+                    .to_string();
+                self.visit_icu_macro(el, &component_name);
                 return;
             }
         }

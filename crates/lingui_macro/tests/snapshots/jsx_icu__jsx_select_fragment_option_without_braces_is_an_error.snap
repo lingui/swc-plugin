@@ -1,0 +1,18 @@
+---
+source: crates/lingui_macro/tests/jsx_icu.rs
+info: {}
+---
+import { Select } from '@lingui/react/macro';
+<Select
+  value={change}
+  _joined=<><b>{name}</b> joined</>
+  other="Unknown"
+/>
+
+↓ ↓ ↓ ↓ ↓ ↓
+
+error: Fragments are not supported as `Select` options. Wrap the content of `_joined` in `<Trans>` instead.
+ --> input.tsx:4:11
+  |
+4 |   _joined=<><b>{name}</b> joined</>
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^
