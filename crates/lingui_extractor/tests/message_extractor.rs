@@ -529,11 +529,11 @@ const afterNamespace = t`after namespace`;
 
 #[test]
 fn test_macro_warning_is_reported_as_warning() {
-    let code = r#"
+    let code = r##"
 import { Plural } from "@lingui/react/macro";
 
 <Plural {...props} value={count} one="# book" other="# books" />;
-    "#;
+    "##;
 
     let (messages, warnings) = extract_and_sort(code, "test.jsx");
 
