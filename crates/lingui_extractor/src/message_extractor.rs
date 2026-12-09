@@ -2,7 +2,9 @@ use crate::message_extractor_visitor::{ExtractionResult, MessageExtractorVisitor
 use data_encoding::BASE64;
 use lingui_macro::{DescriptorFields, LinguiJsOptions, LinguiMacroFolder, LinguiOptions};
 use serde::{Deserialize, Serialize};
-use swc_core::common::{Globals, Mark, GLOBALS};
+use std::sync::{Arc, Mutex};
+use swc_core::common::errors::{DiagnosticBuilder, Emitter, Handler, HandlerFlags, HANDLER};
+use swc_core::common::{Globals, Mark, Span, GLOBALS};
 use swc_core::ecma::transforms::base::resolver;
 use swc_core::{
     common::{
@@ -49,6 +51,33 @@ pub fn extract_inline_sourcemap(source_code: &str) -> Option<sourcemap::SourceMa
     }
 
     None
+}
+
+struct CollectedDiagnostic {
+    is_error: bool,
+    span: Option<Span>,
+    message: String,
+}
+
+/// Collects the macro's errors and warnings, which would otherwise panic without a handler
+struct DiagnosticCollector {
+    diagnostics: Arc<Mutex<Vec<CollectedDiagnostic>>>,
+}
+
+impl Emitter for DiagnosticCollector {
+    fn emit(&mut self, db: &mut DiagnosticBuilder<'_>) {
+        let mut message: String = db.message.iter().map(|m| m.0.as_str()).collect();
+        for child in &db.children {
+            message.push('\n');
+            message.extend(child.message.iter().map(|m| m.0.as_str()));
+        }
+
+        self.diagnostics.lock().unwrap().push(CollectedDiagnostic {
+            is_error: db.is_error(),
+            span: db.span.primary_span().filter(|span| !span.is_dummy()),
+            message,
+        });
+    }
 }
 
 #[derive(Default, Clone, Serialize, Deserialize, Debug)]
@@ -140,27 +169,74 @@ pub fn extract_messages(
         },
     };
 
-    let lingui_macro =
-        LinguiMacroFolder::new(lingui_options, Some(&comments as &dyn Comments), source_map);
+    let lingui_macro = LinguiMacroFolder::new(
+        lingui_options,
+        Some(&comments as &dyn Comments),
+        source_map.clone(),
+    );
+
+    let diagnostics = Arc::new(Mutex::new(Vec::new()));
+    let handler = Handler::with_emitter_and_flags(
+        Box::new(DiagnosticCollector {
+            diagnostics: diagnostics.clone(),
+        }),
+        HandlerFlags {
+            can_emit_warnings: true,
+            ..Default::default()
+        },
+    );
 
     let globals = Globals::default();
 
     GLOBALS.set(&globals, || {
-        let unresolved_mark = Mark::new();
-        let top_level_mark = Mark::new();
+        HANDLER.set(&handler, || {
+            let unresolved_mark = Mark::new();
+            let top_level_mark = Mark::new();
 
-        program
-            .apply(&mut resolver(
-                unresolved_mark,
-                top_level_mark,
-                syntax.typescript(),
-            ))
-            .apply(swc_core::ecma::visit::fold_pass(lingui_macro))
-            .visit_with(&mut extractor_visitor);
+            program
+                .apply(&mut resolver(
+                    unresolved_mark,
+                    top_level_mark,
+                    syntax.typescript(),
+                ))
+                .apply(swc_core::ecma::visit::fold_pass(lingui_macro))
+                .visit_with(&mut extractor_visitor);
+        })
     });
+
+    let mut errors = Vec::new();
+    let mut warnings = Vec::new();
+
+    for diagnostic in diagnostics.lock().unwrap().drain(..) {
+        let message = match diagnostic.span {
+            Some(span) => {
+                let loc = source_map.lookup_char_pos(span.lo);
+                format!(
+                    "{}:{}:{}: {}",
+                    loc.file.name,
+                    loc.line,
+                    loc.col_display + 1,
+                    diagnostic.message
+                )
+            }
+            None => format!("{filename}: {}", diagnostic.message),
+        };
+
+        if diagnostic.is_error {
+            errors.push(message);
+        } else {
+            warnings.push(message);
+        }
+    }
+
+    if !errors.is_empty() {
+        return Err(errors.join("\n").into());
+    }
+
+    warnings.extend(extractor_visitor.warnings);
 
     Ok(ExtractionResult {
         messages: extractor_visitor.messages,
-        warnings: extractor_visitor.warnings,
+        warnings,
     })
 }

@@ -42,6 +42,24 @@ test('handle extraction errors gracefully', async () => {
     .toThrowError("Parse error")
 })
 
+test('reports macro errors and warnings instead of crashing', async () => {
+  const withWarning = `
+import { Plural } from '@lingui/react/macro';
+<Plural {...props} value={count} one="# book" other="# books" />;
+`
+  const result = await extractMessages(withWarning, 'warning.jsx')
+  expect(result.messages).toHaveLength(1)
+  expect(result.warnings).toEqual([expect.stringContaining('warning.jsx:3:1: Unsupported Syntax')])
+
+  const withError = `
+import { Select } from '@lingui/react/macro';
+<Select value={change} _joined={<><b>{name}</b> joined</>} other="Unknown" />;
+`
+  await expect(extractMessages(withError, 'error.jsx'))
+    .rejects
+    .toThrowError('Fragments are not supported as `Select` options')
+})
+
 
 test('parses decorators by default', async () => {
   const code = `
