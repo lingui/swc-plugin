@@ -49,12 +49,9 @@ fn expression_to_value(expr: Box<Expr>) -> Box<Expr> {
 
             if let Some(PropOrSpread::Prop(prop)) = object.props.first() {
                 if let Some(short) = prop.as_shorthand() {
-                    return Box::new(Expr::Ident(Ident {
-                        span: swc_core::common::DUMMY_SP,
-                        sym: short.sym.clone(),
-                        ctxt: swc_core::common::SyntaxContext::empty(),
-                        optional: false,
-                    }));
+                    // Keep the original identifier: its syntax context binds it to the
+                    // local variable when the resolver has already run (e.g. Turbopack).
+                    return Box::new(Expr::Ident(short.clone()));
                 }
                 if let Prop::KeyValue(kv) = prop.as_ref() {
                     return kv.value.clone();
